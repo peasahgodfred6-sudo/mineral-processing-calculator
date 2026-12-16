@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mineral Processing Calculator</title>
+<meta name="claude:search" content="Eighteen mineral processing calculators along a gold mine flowsheet, from blasting and haulage through crushing, milling, cyclones, gravity, thickening, leaching, CIL, elution, electrowinning, smelting and production to cyanide detox and the tailings dam, plus a time model for availability, utilisation and OEE. Results show large beside the inputs, and any unit or the whole flowsheet can be saved as a formatted PDF report with inputs, results, formulas and a summary table. Dark header with gold accents.">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="Mine Calc">
+<meta name="theme-color" content="#1b1915">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: practical plant-floor tool, confident and clear
+   IDEA: a gold mine flowsheet from pit to tailings dam: each unit on the line is a calculator
+   PICTURE: the flowsheet strip as navigation + the live result drawn large
+   COLOUR and TYPE: white / ore-black ink, gold dominant, laterite red accent; Barlow Condensed + Barlow
+   LAYOUT: flowsheet across the top, inputs left, big result right, stack under 760px */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#12110f);--ink:light-dark(#1b1915,#f1ece2);--mute:light-dark(#615b51,#b3ab9c);--gold:light-dark(#c98d12,#e3a92c);--goldbg:light-dark(#fbf1d9,#2a2214);--red:light-dark(#b8452a,#e07050);--line:light-dark(#e4ddd0,#34302a);--card:light-dark(#f7f4ee,#1b1a17)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.big,.stage b{font-family:"Barlow Condensed",Barlow,sans-serif}
+.band{padding:clamp(20px,4vw,48px) max(5vw,16px)}
+.wrap{max-width:1180px;margin:0 auto}
+button,input{font:inherit}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:#1b1915;color:#f1ece2;padding-bottom:0}
+.brand{display:flex;gap:16px;align-items:center}
+.brand img{width:64px;height:64px;border-radius:15px;flex:none}
+.top h1{margin:0;font-size:clamp(32px,5vw,48px);line-height:1.05;font-weight:700;text-wrap:balance}
+.top p{margin:10px 0 18px;color:#cfc7b8;max-width:66ch}
+.groups{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.grp{min-height:40px;padding:0 14px;border-radius:20px;border:1.5px solid #4a453c;background:none;color:#f1ece2;cursor:pointer;font-weight:500}
+.grp[aria-pressed=true]{background:var(--gold);border-color:var(--gold);color:#1b1915}
+.flow{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:thin}
+.stage{flex:0 0 132px;scroll-snap-align:start;position:relative;background:none;border:0;color:inherit;padding:14px 10px 16px;text-align:left;cursor:pointer;border-top:4px solid transparent;min-height:44px}
+.stage:not(:last-child)::after{content:"";position:absolute;right:-6px;top:34px;width:12px;height:12px;border-top:2px solid var(--gold);border-right:2px solid var(--gold);transform:rotate(45deg);z-index:1}
+.stage svg{width:34px;height:34px;display:block;margin-bottom:6px;color:var(--gold)}
+.stage b{display:block;font-size:20px;font-weight:600;line-height:1.1}
+.stage span{font-size:13px;opacity:.75}
+.stage[aria-selected=true]{background:var(--bg);color:var(--ink);border-top-color:var(--gold)}
+</style>
+<header class="band top">
+ <div class="wrap">
+  <div class="brand"><img src="apple-touch-icon.png" alt=""><h1>Mineral Processing Calculator</h1></div>
+  <p>Eighteen calculators along a gold mine flowsheet, from blasting in the pit to the tailings dam, plus a time model for availability and utilisation. Pick a section, then tap a unit.</p>
+  <div class="groups" id="groups"></div>
+  <nav class="flow" id="flow" role="tablist" aria-label="Plant units"></nav>
+ </div>
+</header>
+
+<style>
+.main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:clamp(20px,4vw,48px);align-items:start}
+@media(max-width:760px){.main{grid-template-columns:minmax(0,1fr)}.res{order:-1}}
+.main h2{font-size:32px;line-height:1.05;margin:0 0 4px}
+.step{font-size:13px;color:var(--mute);font-weight:600;margin:0 0 4px}
+.lede{color:var(--mute);margin:0 0 18px}
+.field{display:grid;grid-template-columns:minmax(0,1fr) 150px;gap:6px 12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.field label{font-weight:500}
+.field small{display:block;color:var(--mute);font-size:13px;font-weight:400}
+.inp{display:flex;align-items:center;border:1.5px solid var(--line);border-radius:8px;background:var(--card);overflow:hidden}
+.inp:focus-within{border-color:var(--gold)}
+.inp input{width:100%;border:0;background:none;color:var(--ink);font-size:17px;padding:10px;text-align:right;min-height:44px;outline:none}
+.inp i{font-style:normal;font-size:13px;color:var(--mute);padding-right:10px;white-space:nowrap}
+.btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+.btn{min-height:44px;padding:0 16px;border-radius:8px;border:1.5px solid var(--ink);background:none;color:var(--ink);cursor:pointer;font-weight:600}
+.btn.pri{background:var(--gold);border-color:var(--gold);color:#1b1915}
+.btn:disabled{opacity:.35;cursor:default}
+.res{background:var(--goldbg);border-radius:14px;padding:clamp(18px,3vw,32px);position:sticky;top:16px}
+.res .lab{font-size:15px;color:var(--mute);font-weight:500}
+.big{font-size:clamp(46px,9vw,84px);line-height:1;font-weight:700;margin:6px 0 2px;white-space:nowrap}
+.big small{font-size:.38em;font-weight:600;color:var(--mute);margin-left:6px}
+.meter{height:14px;border-radius:7px;background:var(--line);margin:14px 0 4px;overflow:hidden}
+.meter div{height:100%;background:var(--gold);transition:width .4s ease}
+.rows{margin:18px 0 0;padding:0;list-style:none}
+.rows li{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-top:1px solid light-dark(#ecdcb4,#3e3320)}
+.rows b{white-space:nowrap;font-variant-numeric:tabular-nums;text-align:right}
+.warn{background:var(--red);color:#fff;border-radius:8px;padding:10px 12px;margin-top:12px;font-weight:500}
+.formula{margin-top:18px;font-size:14px;color:var(--mute)}
+.formula code{display:block;color:var(--ink);font-size:14px;background:var(--bg);border-radius:6px;padding:8px 10px;margin-top:4px;overflow-wrap:anywhere}
+.note{font-size:13px;color:var(--mute);margin-top:10px}
+.pdfbox{margin-top:22px;padding:16px;border:1.5px solid var(--line);border-radius:12px}
+.pdfbox h3{margin:0;font:600 22px/1.1 "Barlow Condensed",Barlow,sans-serif}
+.pdfbox .btns{margin-top:12px}
+.meta{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-top:14px}
+@media(max-width:420px){.meta{grid-template-columns:minmax(0,1fr)}}
+.meta label{display:grid;gap:4px;font-size:13px;color:var(--mute);font-weight:500}
+.meta input{min-height:44px;border:1.5px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font-size:16px;padding:8px 10px}
+.meta input:focus{border-color:var(--gold);outline:none}
+@media(max-width:420px){.field{grid-template-columns:minmax(0,1fr) 128px}}
+</style>
+<main class="band">
+ <div class="wrap main">
+  <section aria-live="polite">
+   <p class="step" id="step"></p>
+   <h2 id="title"></h2>
+   <p class="lede" id="lede"></p>
+   <form id="form" autocomplete="off"></form>
+   <div class="btns">
+    <button class="btn" id="prev" type="button">← Previous</button>
+    <button class="btn" id="next" type="button">Next →</button>
+    <button class="btn" id="copy" type="button">Copy results</button>
+    <button class="btn" id="reset" type="button">Reset</button>
+   </div>
+   <div class="pdfbox">
+    <h3>PDF report</h3>
+    <div class="btns">
+     <button class="btn pri" id="pdfOne" type="button" disabled>PDF of this unit</button>
+     <button class="btn pri" id="pdfAll" type="button" disabled>PDF of all 18 units</button>
+    </div>
+    <div class="meta">
+     <label>Prepared by<input id="m-by" type="text" autocomplete="name"></label>
+     <label>Plant or site<input id="m-site" type="text"></label>
+    </div>
+   </div>
+   <p class="note" id="copied" hidden></p>
+  </section>
+  <aside class="res" id="res"></aside>
+ </div>
+</main>
+
+<style>
+footer{border-top:1px solid var(--line);color:var(--mute);font-size:14px}
+footer p{margin:0 auto;max-width:1180px}
+</style>
+<footer class="band"><p>Default values are samples for a typical Ghanaian open-pit, free-milling gold operation. Replace them with your plant's data. Formulas assume water density of 1 t/m³. Your inputs are saved on this device. PDF reports use the values currently entered in each unit.</p></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script>
+{
+const P=(d)=>`<svg viewBox="0 0 34 34" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round">${d}</svg>`;
+const ic={
+time:P('<circle cx="17" cy="18" r="12"/><path d="M17 11v7l5 3M13 3h8"/>'),
+blast:P('<path d="M17 3l3 8 8-3-5 7 8 4-9 1 2 9-7-6-7 6 2-9-9-1 8-4-5-7 8 3z"/>'),
+haul:P('<path d="M3 22V12h16l4 4h8v6"/><path d="M19 12v-3"/><circle cx="9" cy="25" r="3"/><circle cx="25" cy="25" r="3"/>'),
+crush:P('<path d="M4 4l10 24M30 4L20 28"/><path d="M14 28h6"/><circle cx="17" cy="10" r="2"/>'),
+screen:P('<path d="M3 10l28 8"/><path d="M8 16v10M15 18v10M22 20v8M29 22v6"/>'),
+mill:P('<circle cx="17" cy="17" r="13"/><circle cx="13" cy="21" r="2.5"/><circle cx="20" cy="22" r="2.5"/><circle cx="17" cy="16" r="2"/>'),
+cyc:P('<path d="M8 6h18l-6 22h-6z"/><path d="M17 2v4M26 10h5"/>'),
+grav:P('<path d="M4 8h26L17 30z"/><path d="M17 30v-8"/>'),
+thick:P('<path d="M3 10h28l-4 12H7z"/><path d="M17 22v8M7 15h20"/>'),
+pulp:P('<path d="M8 5h18l-3 24H11z"/><path d="M10 16c4 2 10-2 14 0"/>'),
+leach:P('<rect x="6" y="8" width="22" height="22" rx="2"/><path d="M17 2v18M12 20h10"/>'),
+cil:P('<rect x="5" y="9" width="24" height="20" rx="2"/><circle cx="12" cy="19" r="2"/><circle cx="21" cy="16" r="2"/><circle cx="19" cy="23" r="2"/>'),
+elu:P('<rect x="11" y="3" width="12" height="28" rx="6"/><path d="M11 13h12M11 21h12"/>'),
+ew:P('<rect x="4" y="10" width="26" height="20" rx="2"/><path d="M11 4v20M23 4v20M17 16v8"/>'),
+smelt:P('<path d="M7 12h20l-3 18H10z"/><path d="M12 8c0-3 3-3 3-6M19 8c0-3 3-3 3-6"/>'),
+gold:P('<path d="M6 26l4-12h14l4 12z"/><path d="M12 14l2-6h6l2 6"/>'),
+detox:P('<path d="M17 3c6 8 9 13 9 17a9 9 0 0 1-18 0c0-4 3-9 9-17z"/><path d="M12 21h10"/>'),
+tsf:P('<path d="M2 26l8-12h14l8 12z"/><path d="M8 22h18"/>')};
+const f=(x,d=1)=>Number.isFinite(x)?x.toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d}):'—';
+const OZ=31.1035,GAH=3600*196.97/96485;
+const tools=[
+{g:'Mine',id:'blast',name:'Blasting',sub:'Powder factor',title:'Blast design and powder factor',lede:'Rock broken per hole and the explosive used per tonne and per cubic metre.',
+ inputs:[['b','Burden','m',4],['s','Spacing','m',4.5],['h','Bench height','m',10],['q','Explosive per hole','kg',120,'ANFO or emulsion'],['rho','Rock density','t/m³',2.7,'In situ'],['n','Number of holes','',60]],
+ calc(v){const V=v.b*v.s*v.h,t=V*v.rho,pf=v.q/t;return{lab:'Powder factor',main:[f(pf,3),'kg/t'],rows:[['Powder factor by volume',f(v.q/V,2)+' kg/m³'],['Rock per hole',f(t,0)+' t'],['Total rock blasted',f(t*v.n,0)+' t'],['Total explosive',f(v.q*v.n,0)+' kg']],
+ formula:'PF = Q ÷ (B × S × H × ρ)',note:'Hard-rock gold pits typically run about 0.2–0.4 kg/t.'}}},
+{g:'Mine',id:'haul',name:'Haulage',sub:'Truck fleet',title:'Truck fleet size',lede:'Truck productivity and how many trucks are needed for the daily mining target.',
+ inputs:[['pay','Truck payload','t',90],['cyc','Cycle time','min',28,'Load, haul, dump, return'],['av','Availability','%',85],['ut','Utilisation','%',80],['tgt','Daily target (ore + waste)','t/day',30000]],
+ calc(v){const tph=v.pay*60/v.cyc*v.av/100*v.ut/100,day=tph*24,n=v.tgt/day;return{lab:'Trucks required',main:[f(Math.ceil(n),0),'trucks'],rows:[['Exact requirement',f(n,2)+' trucks'],['Productivity per truck',f(tph,1)+' t/h'],['Per truck per day',f(day,0)+' t'],['Trips per truck per day',f(day/v.pay,1)]],
+ formula:'t/h = payload × 60 ÷ cycle × availability × utilisation',note:'Rounded up. Add a spare truck to cover breakdowns beyond planned availability.'}}},
+{g:'Comminution',id:'crush',name:'Crushing',sub:'Crusher rate',title:'Crushing rate and energy',lede:'Required crusher rate from the daily ore target, and Bond energy for the size reduction.',
+ inputs:[['tpd','Ore to plant','t/day',4800],['av','Crusher availability','%',75],['wi','Crushing work index','kWh/t',12],['f80','Feed size F80','mm',600,'Run-of-mine ore'],['p80','Product size P80','mm',150]],
+ calc(v){const tph=v.tpd/(24*v.av/100),W=10*v.wi*(1/Math.sqrt(v.p80*1000)-1/Math.sqrt(v.f80*1000));return{err:v.p80>=v.f80?'P80 must be smaller than F80.':'',lab:'Required crushing rate',main:[f(tph,0),'t/h'],rows:[['Operating hours per day',f(24*v.av/100,1)+' h'],['Reduction ratio',f(v.f80/v.p80,1)+' : 1'],['Bond energy',f(W,3)+' kWh/t'],['Bond power',f(W*tph,0)+' kW']],
+ formula:'t/h = daily ore ÷ (24 × availability)',note:'Bond power is a minimum. Installed crusher motors are usually several times larger.'}}},
+{g:'Comminution',id:'screen',name:'Screening',sub:'Efficiency',title:'Screen efficiency',lede:'How well the screen sends undersize to the undersize product.',
+ inputs:[['fu','Undersize in feed','%',55,'Finer than the aperture'],['ou','Undersize in oversize','%',8,'Misplaced fines'],['uu','Undersize in undersize product','%',97],['tph','Screen feed','t/h',300]],
+ calc(v){const E=100*v.uu*(v.fu-v.ou)/(v.fu*(v.uu-v.ou)),Y=(v.fu-v.ou)/(v.uu-v.ou);return{err:!(v.uu>v.fu&&v.fu>v.ou)?'Need undersize product > feed > oversize.':'',lab:'Screen efficiency',main:[f(E,1),'%'],meter:E,rows:[['Undersize product',f(Y*v.tph,1)+' t/h'],['Oversize (recirculated)',f((1-Y)*v.tph,1)+' t/h'],['Mass split to undersize',f(Y*100,1)+' %']],
+ formula:'E = u(f − o) ÷ [f(u − o)] × 100',note:'Vibrating screens usually reach 85–95%.'}}},
+{g:'Comminution',id:'mill',name:'Milling',sub:'Bond energy',title:'Ball mill energy and speed',lede:'Grinding energy from F80 to P80, mill power and operating speed.',
+ inputs:[['wi','Bond ball mill work index','kWh/t',14],['f80','Feed size F80','µm',10000],['p80','Product size P80','µm',75,'Target grind'],['tph','Throughput','t/h',200],['d','Mill inside diameter','m',5],['nc','Operating speed','% critical',75]],
+ calc(v){const W=10*v.wi*(1/Math.sqrt(v.p80)-1/Math.sqrt(v.f80)),Nc=42.3/Math.sqrt(v.d);return{err:v.p80>=v.f80?'P80 must be smaller than F80.':'',lab:'Specific grinding energy',main:[f(W,2),'kWh/t'],rows:[['Mill power draw',f(W*v.tph,0)+' kW'],['Energy per day',f(W*v.tph*24/1000,1)+' MWh'],['Critical speed',f(Nc,1)+' rpm'],['Operating speed',f(Nc*v.nc/100,1)+' rpm']],
+ formula:'W = 10 × Wi × (1/√P80 − 1/√F80);  Nc = 42.3 ÷ √D',note:'Bond power is at the pinion. Add about 5–8% for drive and motor losses.'}}},
+{g:'Comminution',id:'cyc',name:'Cyclones',sub:'Circulating load',title:'Cyclone circulating load',lede:'Circulating load from the % passing a control size (e.g. 75 µm) in each cyclone stream.',
+ inputs:[['fp','Cyclone feed passing','%',45],['op','Overflow passing','%',80],['up','Underflow passing','%',25],['tph','New mill feed','t/h',200]],
+ calc(v){const cl=(v.op-v.fp)/(v.fp-v.up);return{err:!(v.op>v.fp&&v.fp>v.up)?'Need overflow > feed > underflow passing.':'',lab:'Circulating load',main:[f(cl*100,0),'%'],rows:[['Underflow back to mill',f(cl*v.tph,0)+' t/h'],['Cyclone feed',f((1+cl)*v.tph,0)+' t/h'],['Overflow to leach',f(v.tph,0)+' t/h']],
+ formula:'CL = (o − f) ÷ (f − u)',note:'Ball mill circuits usually run at 200–350% circulating load.'}}},
+{g:'Recovery',id:'grav',name:'Gravity',sub:'Recovery',title:'Gravity recovery (two-product)',lede:'Recovery, mass yield and enrichment from feed, concentrate and tailings assays.',
+ inputs:[['fg','Feed grade','g/t',2.5],['cg','Concentrate grade','g/t',120],['tg','Tailings grade','g/t',1.2],['tph','Feed rate','t/h',200]],
+ calc(v){const R=100*v.cg*(v.fg-v.tg)/(v.fg*(v.cg-v.tg)),Y=100*(v.fg-v.tg)/(v.cg-v.tg);return{err:!(v.cg>v.fg&&v.fg>v.tg)?'Grades must follow concentrate > feed > tailings.':'',lab:'Gold recovery to concentrate',main:[f(R,1),'%'],meter:R,rows:[['Mass yield',f(Y,2)+' %'],['Enrichment ratio',f(v.cg/v.fg,1)+' ×'],['Concentrate produced',f(Y/100*v.tph,2)+' t/h'],['Gold to concentrate',f(Y/100*v.tph*v.cg*24,0)+' g/day']],
+ formula:'R = c(f − t) ÷ [f(c − t)] × 100',note:'Needs steady-state samples of all three streams.'}}},
+{g:'Recovery',id:'thick',name:'Thickener',sub:'Sizing',title:'Thickener sizing and water recovery',lede:'Thickener area and diameter from solids flux, and water returned to the process.',
+ inputs:[['tph','Dry solids','t/h',200],['fw','Feed % solids','%',20],['uw','Underflow % solids','%',55],['flux','Solids flux','t/m²/h',0.8,'From settling test']],
+ calc(v){const A=v.tph/v.flux,D=Math.sqrt(4*A/Math.PI),wf=v.tph*(100-v.fw)/v.fw,wu=v.tph*(100-v.uw)/v.uw;return{err:v.uw<=v.fw?'Underflow must be denser than feed.':'',lab:'Thickener diameter',main:[f(D,1),'m'],rows:[['Area required',f(A,0)+' m²'],['Water in feed',f(wf,0)+' m³/h'],['Water in underflow',f(wu,0)+' m³/h'],['Overflow water recovered',f(wf-wu,0)+' m³/h']],
+ formula:'A = solids ÷ flux;  D = √(4A ÷ π)',note:'Add a design margin (often 20%) to the area.'}}},
+{g:'Recovery',id:'pulp',name:'Pulp',sub:'Density',title:'Pulp density and % solids',lede:'Convert a Marcy scale or density reading into % solids, water and slurry flow.',
+ inputs:[['sgs','Ore specific gravity','t/m³',2.7],['rp','Pulp density','t/m³',1.45],['tph','Dry solids rate','t/h',200]],
+ calc(v){const Cw=100*v.sgs*(v.rp-1)/(v.rp*(v.sgs-1)),w=(100-Cw)/Cw;return{err:(v.rp<=1||v.rp>=v.sgs)?'Pulp density must be between 1 and the ore SG.':'',lab:'Solids by weight',main:[f(Cw,1),'%'],meter:Cw,rows:[['Solids by volume',f(Cw*v.rp/v.sgs,1)+' %'],['Water per tonne of solids',f(w,3)+' m³/t'],['Water flow',f(w*v.tph,1)+' m³/h'],['Slurry flow',f(v.tph/(Cw/100)/v.rp,1)+' m³/h']],
+ formula:'Cw = 100 × ρs(ρp − 1) ÷ [ρp(ρs − 1)]',note:'CIL feed usually runs at 40–50% solids.'}}},
+{g:'Recovery',id:'leach',name:'Leach',sub:'Cyanide + time',title:'Cyanide addition and residence time',lede:'NaCN needed to reach the target free cyanide level, and how long the slurry stays in the tanks.',
+ inputs:[['tph','Dry solids rate','t/h',200],['cw','Leach % solids','%',45],['sg','Ore specific gravity','',2.7],['tgt','Target NaCN','mg/L',300],['cur','Residual NaCN','mg/L',80],['pur','NaCN purity','%',98],['n','Number of tanks','',6],['vol','Volume per tank','m³',2000]],
+ calc(v){const sol=(100-v.cw)/v.cw,kg=(v.tgt-v.cur)*sol/1000/(v.pur/100),rp=100/(v.cw/v.sg+100-v.cw),Q=v.tph/(v.cw/100)/rp,rt=v.n*v.vol*0.95/Q;
+ return{err:v.tgt<=v.cur?'Target must be above the residual level.':'',lab:'NaCN addition',main:[f(kg,3),'kg/t'],rows:[['Addition rate',f(kg*v.tph,1)+' kg/h'],['Daily consumption',f(kg*v.tph*24/1000,2)+' t/day'],['Pulp density',f(rp,3)+' t/m³'],['Slurry flow',f(Q,0)+' m³/h'],['Residence time',f(rt,1)+' h']],
+ formula:'NaCN = (target − residual) × water/t ÷ 1000 ÷ purity;  τ = n × V × 0.95 ÷ Q',note:'Covers the top-up only. Cyanicides (Cu, sulphides) raise real consumption. 95% of tank volume is taken as live.'}}},
+{g:'Recovery',id:'cil',name:'CIL',sub:'Carbon',title:'Carbon loading in CIL',lede:'Gold adsorbed on carbon and the loaded-carbon grade sent to elution.',
+ inputs:[['q','Solution flow','m³/h',245],['ain','Au in feed solution','mg/L',1.8],['aout','Au in barren solution','mg/L',0.02,'Last tank'],['ct','Carbon transferred','t/day',4]],
+ calc(v){const g=v.q*(v.ain-v.aout)*24;return{err:v.ain<=v.aout?'Feed solution must be richer than barren.':'',lab:'Loaded carbon grade',main:[f(g/v.ct,0),'g/t'],rows:[['Gold adsorbed',f(g,0)+' g/day'],['Gold adsorbed',f(g/OZ,1)+' oz/day'],['Adsorption efficiency',f(100*(v.ain-v.aout)/v.ain,1)+' %'],['Soluble loss',f(v.q*v.aout*24,1)+' g/day']],
+ formula:'Loading = Q × (Au in − Au out) × 24 ÷ carbon moved',note:'Loaded carbon is commonly 2,000–5,000 g/t.'}}},
+{g:'Gold room',id:'elu',name:'Elution',sub:'Stripping',title:'Elution (carbon stripping)',lede:'Gold stripped from one batch of loaded carbon, and the eluate grade going to electrowinning.',
+ inputs:[['m','Carbon per batch','t',4],['lg','Loaded carbon grade','g/t',2600],['eg','Eluted carbon grade','g/t',100,'After stripping'],['bv','Eluate volume','bed volumes',12],['bd','Carbon bulk density','t/m³',0.48]],
+ calc(v){const g=v.m*(v.lg-v.eg),cv=v.m/v.bd,ev=cv*v.bv;return{err:v.eg>=v.lg?'Eluted grade must be below loaded grade.':'',lab:'Elution efficiency',main:[f(100*(v.lg-v.eg)/v.lg,1),'%'],meter:100*(v.lg-v.eg)/v.lg,rows:[['Gold stripped',f(g,0)+' g'],['Gold stripped',f(g/OZ,1)+' oz'],['Carbon bed volume',f(cv,2)+' m³'],['Eluate volume',f(ev,0)+' m³'],['Eluate grade',f(g/ev,1)+' mg/L']],
+ formula:'Au = carbon × (loaded − eluted);  eluate grade = Au ÷ (BV × carbon volume)',note:'Eluted carbon above ~100 g/t means gold is being recycled to CIL.'}}},
+{g:'Gold room',id:'ew',name:'Electrowinning',sub:'Faraday',title:'Electrowinning',lede:'Gold plated from current and time (Faraday\'s law), and single-pass cell efficiency.',
+ inputs:[['i','Cell current','A',1500],['h','Run time','h',24],['ce','Current efficiency','%',3,'Most current splits water'],['ain','Eluate in','mg/L',100],['aout','Spent electrolyte','mg/L',2]],
+ calc(v){const g=v.i*v.h*GAH*v.ce/100;return{err:v.aout>=v.ain?'Spent electrolyte must be leaner than feed.':'',lab:'Gold deposited',main:[f(g,0),'g'],rows:[['Gold deposited',f(g/OZ,1)+' oz'],['Theoretical at 100%',f(v.i*v.h*GAH/1000,1)+' kg'],['Charge passed',f(v.i*v.h,0)+' A·h'],['Cell efficiency',f(100*(v.ain-v.aout)/v.ain,1)+' %']],
+ formula:'m = I × t × 196.97 ÷ (1 × 96,485) × CE  (7.35 g/A·h at 100%)',note:'Current efficiency for gold cells is low, often 2–10%, because of hydrogen and oxygen evolution.'}}},
+{g:'Gold room',id:'smelt',name:'Smelting',sub:'Doré',title:'Smelting and doré',lede:'Flux needed for the sludge, and fine gold and silver in the doré bars.',
+ inputs:[['sl','Dry sludge','kg',20],['fr','Flux ratio','flux : sludge',0.6,'Borax, silica, nitre'],['dm','Doré produced','kg',11],['au','Gold in doré','%',85],['ag','Silver in doré','%',12]],
+ calc(v){const au=v.dm*1000*v.au/100,ag=v.dm*1000*v.ag/100;return{err:v.au+v.ag>100?'Gold + silver cannot exceed 100%.':'',lab:'Fine gold in doré',main:[f(au/OZ,1),'oz'],rows:[['Fine gold',f(au,0)+' g'],['Silver',f(ag/OZ,1)+' oz'],['Flux charge',f(v.sl*v.fr,1)+' kg'],['Doré yield from sludge',f(100*v.dm/v.sl,1)+' %'],['Base metals and impurities',f(100-v.au-v.ag,1)+' %']],
+ formula:'Fine Au = doré mass × Au%',note:'Final payable gold is set by the refinery assay.'}}},
+{g:'Gold room',id:'gold',name:'Production',sub:'Gold output',title:'Gold production',lede:'Gold output from ore milled, head grade and overall plant recovery.',
+ inputs:[['tpd','Ore milled','t/day',4800],['hg','Head grade','g/t',1.8],['rec','Overall recovery','%',92,'Gravity + CIL'],['px','Gold price (optional)','US$/oz','','Enter today\'s price']],
+ calc(v){const g=v.tpd*v.hg*v.rec/100,oz=g/OZ,rows=[['Gold per day',f(g,0)+' g'],['Per month (30 days)',f(oz*30,0)+' oz'],['Per year (365 days)',f(oz*365,0)+' oz'],['Gold lost to tailings',f(v.tpd*v.hg*(1-v.rec/100),0)+' g/day']];
+ if(v.px>0)rows.push(['Revenue per day','US$ '+f(oz*v.px,0)],['Revenue per year','US$ '+f(oz*365*v.px/1e6,1)+' M']);
+ return{err:v.rec>100?'Recovery cannot exceed 100%.':'',lab:'Gold produced',main:[f(oz,1),'oz/day'],meter:v.rec,rows,formula:'oz/day = t/day × g/t × recovery ÷ 31.1035',note:'1 troy ounce = 31.1035 g.'}}},
+{g:'Tailings',id:'detox',name:'Detox',sub:'SO₂/air',title:'Cyanide destruction (SO₂/air)',lede:'SO₂ or sodium metabisulphite (SMBS) needed to bring WAD cyanide down to the discharge limit.',
+ inputs:[['q','Tailings solution flow','m³/h',300],['cin','WAD cyanide in','mg/L',150],['cout','Target WAD cyanide','mg/L',5,'Check your permit limit'],['r','SO₂ ratio','g SO₂/g CN',4,'Theory 2.46; practice 3–5']],
+ calc(v){const so2=v.q*(v.cin-v.cout)*v.r/1000;return{err:v.cout>=v.cin?'Target must be below the inlet level.':'',lab:'SO₂ required',main:[f(so2,0),'kg/h'],rows:[['As SMBS (Na₂S₂O₅)',f(so2*1.484,0)+' kg/h'],['SMBS per day',f(so2*1.484*24/1000,2)+' t/day'],['Cyanide destroyed',f(v.q*(v.cin-v.cout)/1000,1)+' kg/h'],['Reduction',f(100*(v.cin-v.cout)/v.cin,1)+' %']],
+ formula:'SO₂ = Q × (CN in − CN out) × ratio;  SMBS = SO₂ × 1.484',note:'Needs a copper catalyst (about 50 mg/L Cu) and lime to hold pH 8–9.'}}},
+{g:'Tailings',id:'tsf',name:'Tailings dam',sub:'TSF life',title:'Tailings storage facility life',lede:'Volume of tailings produced each year and how long the dam will last.',
+ inputs:[['tpd','Tailings solids','t/day',4800,'≈ ore milled'],['dd','Settled dry density','t/m³',1.45],['cap','Remaining capacity','million m³',12]],
+ calc(v){const vy=v.tpd*365/v.dd,yr=v.cap*1e6/vy;return{lab:'Remaining dam life',main:[f(yr,1),'years'],rows:[['Tailings volume per year',f(vy/1e6,2)+' million m³'],['Tailings volume per day',f(v.tpd/v.dd,0)+' m³'],['Tailings per year',f(v.tpd*365/1e6,2)+' million t']],
+ formula:'Life = capacity ÷ (t/day × 365 ÷ dry density)',note:'Plan the next wall raise well before the dam fills, keeping the required freeboard.'}}},
+{g:'Performance',id:'time',name:'Time model',sub:'SOT · A · U',title:'Scheduled operating time, availability and utilisation',lede:'Splits calendar time for any machine or plant (truck, crusher, mill, whole plant) into scheduled operating time, availability, utilisation and OEE.',
+ inputs:[['ct','Calendar time','h',720,'720 h = 30-day month'],['sd','Scheduled downtime','h',48,'Planned shutdowns, holidays, no-shift time'],['ud','Unscheduled downtime','h',60,'Breakdowns and unplanned repairs'],['sb','Standby / idle time','h',40,'Available but not running: no operator, waiting, blasting'],['ar','Actual rate','t/h',200,'Average while running'],['dr','Design rate','t/h',220,'Nameplate capacity']],
+ calc(v){const sot=v.ct-v.sd,av=sot-v.ud,op=av-v.sb,A=av/sot,U=op/av,P=v.ar/v.dr;
+ const err=(sot<=0||av<=0||op<=0)?'Downtime and standby must be smaller than the time left.':'';
+ return{err,lab:'Availability',main:[f(A*100,1),'%'],meter:A*100,rows:[['Scheduled operating time (SOT)',f(sot,0)+' h'],['Available time',f(av,0)+' h'],['Operating time',f(op,0)+' h'],['Utilisation (of available time)',f(U*100,1)+' %'],['Effective utilisation (of SOT)',f(A*U*100,1)+' %'],['Calendar utilisation',f(op/v.ct*100,1)+' %'],['Performance rate',f(P*100,1)+' %'],['OEE (A × U × P)',f(A*U*P*100,1)+' %'],['Tonnes processed',f(op*v.ar,0)+' t']],
+ formula:'SOT = calendar − scheduled down;  A = (SOT − unscheduled down) ÷ SOT;  U = operating ÷ available',note:'Mechanical availability reflects maintenance; utilisation reflects operations. Use the same A and U values in the Haulage and Crushing units.'}}}
+];
+const groups=[...new Set(tools.map(t=>t.g))];
+const $=s=>document.querySelector(s);
+const load=()=>{try{return JSON.parse(localStorage.getItem('mpc2')||'{}')}catch(e){return{}}};
+const save=d=>{try{localStorage.setItem('mpc2',JSON.stringify(d))}catch(e){}};
+let store=load(),cur=tools[0],last='';
+function vals(t){const s=store[t.id]||{},o={};t.inputs.forEach(([k,,,d])=>{const r=s[k]!==undefined?s[k]:d;o[k]=r===''?NaN:parseFloat(r)});return o}
+function nav(){
+ $('#groups').innerHTML=groups.map(g=>`<button class="grp" type="button" data-g="${g}" aria-pressed="${g===cur.g}">${g}</button>`).join('');
+ $('#flow').innerHTML=tools.map(t=>`<button class="stage" role="tab" id="t-${t.id}" aria-selected="${t===cur}">${ic[t.id]}<b>${t.name}</b><span>${t.sub}</span></button>`).join('')}
+function form(){const s=store[cur.id]||{},i=tools.indexOf(cur);
+ $('#step').textContent=`${cur.g} · unit ${i+1} of ${tools.length}`;$('#title').textContent=cur.title;$('#lede').textContent=cur.lede;
+ $('#prev').disabled=i===0;$('#next').disabled=i===tools.length-1;
+ $('#form').innerHTML=cur.inputs.map(([k,l,u,d,h])=>`<div class="field"><label for="i-${k}">${l}${h?`<small>${h}</small>`:''}</label><div class="inp"><input id="i-${k}" data-k="${k}" type="number" inputmode="decimal" step="any" value="${s[k]!==undefined?s[k]:d}">${u?`<i>${u}</i>`:''}</div></div>`).join('');run()}
+function run(){const v=vals(cur),miss=cur.inputs.some(([k,,,d])=>d!==''&&!Number.isFinite(v[k])),r=cur.calc(v);if(miss)r.err='Fill in every required field.';
+ const ok=!r.err,m=ok&&r.meter!==undefined?`<div class="meter"><div style="width:${Math.max(0,Math.min(100,r.meter))}%"></div></div>`:'';
+ $('#res').innerHTML=`<div class="lab">${r.lab}</div><div class="big">${ok?r.main[0]:'—'}<small>${r.main[1]}</small></div>${m}${r.err?`<div class="warn">${r.err}</div>`:''}<ul class="rows">${r.rows.map(([a,b])=>`<li><span>${a}</span><b>${ok?b:'—'}</b></li>`).join('')}</ul><div class="formula">Formula<code>${r.formula}</code></div><p class="note">${r.note}</p>`;
+ last=ok?`${cur.title}\n`+cur.inputs.map(([k,l,u])=>`${l}: ${Number.isFinite(v[k])?v[k]:'—'} ${u}`).join('\n')+`\n\n${r.lab}: ${r.main[0]} ${r.main[1]}\n`+r.rows.map(([a,b])=>`${a}: ${b}`).join('\n'):''}
+function go(id){cur=tools.find(t=>t.id===id)||tools[0];nav();form();const el=document.getElementById('t-'+cur.id),fl=$('#flow');if(el)fl.scrollTo({left:el.offsetLeft-fl.offsetLeft-8,behavior:'smooth'})}
+const to=i=>{if(i>=0&&i<tools.length)location.hash=tools[i].id};
+$('#flow').addEventListener('click',e=>{const b=e.target.closest('.stage');if(b)location.hash=b.id.slice(2)});
+$('#groups').addEventListener('click',e=>{const b=e.target.closest('.grp');if(b)location.hash=tools.find(t=>t.g===b.dataset.g).id});
+$('#flow').addEventListener('keydown',e=>{const i=tools.indexOf(cur);if(e.key==='ArrowRight'){to(i+1);e.preventDefault()}if(e.key==='ArrowLeft'){to(i-1);e.preventDefault()}setTimeout(()=>document.getElementById('t-'+cur.id)?.focus(),0)});
+$('#prev').addEventListener('click',()=>to(tools.indexOf(cur)-1));
+$('#next').addEventListener('click',()=>to(tools.indexOf(cur)+1));
+$('#form').addEventListener('input',e=>{const k=e.target.dataset.k;if(!k)return;(store[cur.id]=store[cur.id]||{})[k]=e.target.value;save(store);run()});
+$('#form').addEventListener('submit',e=>e.preventDefault());
+$('#reset').addEventListener('click',()=>{delete store[cur.id];save(store);form()});
+$('#copy').addEventListener('click',async()=>{const p=$('#copied');try{await navigator.clipboard.writeText(last);p.textContent='Results copied.'}catch(e){p.textContent='Copy is blocked here. Select the results and copy them by hand.'}p.hidden=false;setTimeout(()=>p.hidden=true,2500)});
+addEventListener('hashchange',()=>go(location.hash.slice(1)));
+
+/* ---------- PDF reports ---------- */
+const META_KEY='mpc2-meta';
+let meta={};try{meta=JSON.parse(localStorage.getItem(META_KEY)||'{}')}catch(e){}
+$('#m-by').value=meta.by||'';$('#m-site').value=meta.site||'';
+for(const id of ['m-by','m-site'])$('#'+id).addEventListener('input',()=>{meta={by:$('#m-by').value,site:$('#m-site').value};try{localStorage.setItem(META_KEY,JSON.stringify(meta))}catch(e){}});
+const msg=t=>{const p=$('#copied');p.textContent=t;p.hidden=false;clearTimeout(msg.t);msg.t=setTimeout(()=>p.hidden=true,4000)};
+const b64=buf=>{const u=new Uint8Array(buf);let s='';for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(s)};
+let assetsP=null;
+const assets=()=>assetsP||(assetsP=Promise.all(['fonts/pdf-regular.ttf','fonts/pdf-bold.ttf','apple-touch-icon.png'].map(u=>fetch(u).then(r=>r.ok?r.arrayBuffer():null).catch(()=>null))).then(([r,b,i])=>({r:r&&b64(r),b:b&&b64(b),i:i&&'data:image/png;base64,'+b64(i)})));
+const ascii=x=>String(x).replace(/[²]/g,'2').replace(/[³]/g,'3').replace(/₂/g,'2').replace(/₅/g,'5').replace(/[−–—]/g,'-').replace(/[×]/g,'x').replace(/÷/g,'/').replace(/√/g,'sqrt').replace(/≈/g,'~').replace(/π/g,'pi').replace(/ρ/g,'rho').replace(/τ/g,'tau').replace(/µ/g,'u').replace(/·/g,'.').replace(/[^\x20-\x7E]/g,'');
+function result(t){const v=vals(t),r=t.calc(v),miss=t.inputs.some(([k,,,d])=>d!==''&&!Number.isFinite(v[k]));if(miss)r.err='Fill in every required field.';return{v,r,ok:!r.err}}
+function buildPdf(list,full,A){
+  const{jsPDF}=window.jspdf,doc=new jsPDF({unit:'mm',format:'a4'}),PW=210,M=15,R=PW-M,CW=R-M;
+  let FN='helvetica',T=ascii;
+  if(A.r&&A.b){doc.addFileToVFS('r.ttf',A.r);doc.addFont('r.ttf','DV','normal');doc.addFileToVFS('b.ttf',A.b);doc.addFont('b.ttf','DV','bold');FN='DV';T=x=>String(x)}
+  const INK=[27,25,21],MUTE=[97,91,81],GOLD=[201,141,18],GOLDBG=[251,241,217],LINE=[228,221,208],CARD=[247,244,238],RED=[184,69,42];
+  const st=(w,sz,c)=>{doc.setFont(FN,w);doc.setFontSize(sz);doc.setTextColor(...c)};
+  const tx=(x,X,Y,o)=>doc.text(T(x),X,Y,o);
+  const wrap=(x,w)=>doc.splitTextToSize(T(x),w);
+  const now=new Date(),date=now.toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'});
+  // header
+  doc.setFillColor(...INK);doc.rect(0,0,PW,32,'F');doc.setFillColor(...GOLD);doc.rect(0,32,PW,1.6,'F');
+  if(A.i)try{doc.addImage(A.i,'PNG',M,7,18,18)}catch(e){}
+  const hx=A.i?M+23:M;
+  st('bold',18,[241,236,226]);tx('Mineral Processing Calculator',hx,15);
+  st('normal',10,GOLD);tx(full?'Flowsheet report: all 18 units':'Unit report: '+list[0].title,hx,22);
+  st('normal',9,[207,199,184]);tx(date,R,12,{align:'right'});
+  if(meta.by)tx('Prepared by '+meta.by,R,17.5,{align:'right'});
+  if(meta.site)tx(meta.site,R,23,{align:'right'});
+  let y=44;
+  const need=h=>{if(y+h>280){doc.addPage();y=18}};
+  // summary table (full report)
+  if(full){
+    st('bold',13,INK);tx('Summary of key results',M,y);y+=6;
+    doc.setFillColor(...INK);doc.rect(M,y-4.2,CW,6.5,'F');st('bold',8.5,[241,236,226]);
+    tx('#',M+2,y);tx('Unit',M+9,y);tx('Section',M+58,y);tx('Key result',M+92,y);tx('Value',R-2,y,{align:'right'});y+=6.5;
+    tools.forEach((t,i)=>{const{r,ok}=result(t);need(6.5);
+      if(i%2===0){doc.setFillColor(...CARD);doc.rect(M,y-4.2,CW,6.5,'F')}
+      st('normal',8.5,INK);tx(String(i+1),M+2,y);st('bold',8.5,INK);tx(t.name,M+9,y);st('normal',8.5,MUTE);tx(t.g,M+58,y);st('normal',8.5,INK);tx(r.lab,M+92,y);
+      st('bold',8.5,ok?INK:RED);tx(ok?r.main[0]+' '+r.main[1]:'Check inputs',R-2,y,{align:'right'});y+=6.5});
+    y+=4;st('normal',8,MUTE);doc.text(wrap('Each unit is detailed on the following pages with its inputs, results, formula and notes. Values are the ones entered in the calculator when this report was made.',CW),M,y);
+    doc.addPage();y=18;
+  }
+  list.forEach((t,n)=>{
+    const{v,r,ok}=result(t),idx=tools.indexOf(t)+1;
+    const inRows=t.inputs.map(([k,l,u])=>[l,Number.isFinite(v[k])?(v[k].toLocaleString('en-US',{maximumFractionDigits:6})+(u?' '+u:'')):'—']);
+    const outRows=r.rows.map(([a,b])=>[a,ok?b:'—']);
+    const lede=wrap(t.lede,CW);
+    need(30+lede.length*4.5);
+    if(full&&n>0){doc.setDrawColor(...LINE);doc.setLineWidth(.4);doc.line(M,y-6,R,y-6)}
+    st('bold',8.5,GOLD);tx(`UNIT ${idx} OF ${tools.length} · ${t.g.toUpperCase()}`,M,y);y+=6;
+    st('bold',15,INK);tx(t.title,M,y);y+=5.5;
+    st('normal',9.5,MUTE);doc.text(lede,M,y);y+=lede.length*4.3+3;
+    // result box
+    const boxH=ok&&r.meter!==undefined?27:22;need(boxH+4);
+    doc.setFillColor(...GOLDBG);doc.roundedRect(M,y,CW,boxH,2.5,2.5,'F');
+    st('normal',9,MUTE);tx(r.lab,M+5,y+7);
+    st('bold',22,ok?INK:RED);const mainTxt=ok?r.main[0]:'—';tx(mainTxt,M+5,y+17);
+    const mw=doc.getTextWidth(T(mainTxt));st('bold',11,MUTE);tx(r.main[1],M+7+mw,y+17);
+    if(!ok){st('bold',9,RED);tx(r.err,R-5,y+17,{align:'right'})}
+    if(ok&&r.meter!==undefined){const p=Math.max(0,Math.min(100,r.meter))/100;doc.setFillColor(...LINE);doc.roundedRect(M+5,y+20.5,CW-10,2.8,1.4,1.4,'F');doc.setFillColor(...GOLD);if(p>0)doc.roundedRect(M+5,y+20.5,(CW-10)*p,2.8,1.4,1.4,'F')}
+    y+=boxH+7;
+    // two tables side by side
+    const colW=(CW-8)/2,LX=M,RX=M+colW+8,rowH=6;
+    const rowsH=Math.max(inRows.length,outRows.length)*rowH+9;need(rowsH);
+    const table=(x,title,rows)=>{let yy=y;st('bold',10,INK);tx(title,x,yy);yy+=2;doc.setDrawColor(...INK);doc.setLineWidth(.5);doc.line(x,yy,x+colW,yy);yy+=4.6;
+      rows.forEach(([a,b],i)=>{st('normal',8.6,MUTE);const la=wrap(a,colW*0.58);tx(la[0]+(la.length>1?'…':''),x,yy);st('bold',8.6,INK);tx(b,x+colW,yy,{align:'right'});
+        doc.setDrawColor(...LINE);doc.setLineWidth(.2);doc.line(x,yy+1.8,x+colW,yy+1.8);yy+=rowH});return yy};
+    const y1=table(LX,'Inputs',inRows),y2=table(RX,'Results',outRows);y=Math.max(y1,y2)+3;
+    // formula + note
+    const fl=wrap(r.formula,CW-10),nl=wrap(r.note,CW);
+    need(fl.length*4.4+nl.length*4.2+16);
+    doc.setFillColor(...CARD);doc.roundedRect(M,y,CW,fl.length*4.4+9,2,2,'F');
+    st('bold',8,MUTE);tx('FORMULA',M+5,y+5);st('normal',9.5,INK);doc.text(fl,M+5,y+10);y+=fl.length*4.4+14;
+    st('normal',8.6,MUTE);doc.text(nl,M,y);y+=nl.length*4.2+(full?16:6);
+  });
+  // footers
+  const pages=doc.internal.getNumberOfPages();
+  for(let p=1;p<=pages;p++){doc.setPage(p);st('normal',7.5,MUTE);
+    tx('Mineral Processing Calculator · Sample defaults are for a typical open-pit, free-milling gold operation; check against plant data.',M,290);
+    tx(`Page ${p} of ${pages}`,R,290,{align:'right'})}
+  return doc;
+}
+let dl=null;
+const webDl={save:async({filename,data})=>{const u=URL.createObjectURL(new Blob([data],{type:'application/pdf'}));const a=document.createElement('a');a.href=u;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000)}};
+const useDl=d=>{dl=d;for(const id of ['pdfOne','pdfAll'])$('#'+id).disabled=!d;if(!d)msg('PDF saving is not available in this view.');else assets()};
+if(window.claude&&window.claude.use){try{window.claude.use('downloads').then(d=>useDl(d||webDl)).catch(()=>useDl(webDl))}catch(e){useDl(webDl)}}else useDl(webDl);
+async function savePdf(full){
+  if(!dl)return;
+  if(!window.jspdf){msg('PDF tool is still loading. Try again in a moment.');return}
+  const btn=$(full?'#pdfAll':'#pdfOne'),txt=btn.textContent;btn.disabled=true;btn.textContent='Making PDF…';
+  try{
+    const A=await assets(),doc=buildPdf(full?tools:[cur],full,A);
+    const name=full?'Mine Calc - Flowsheet report.pdf':`Mine Calc - ${cur.name}.pdf`;
+    await dl.save({filename:name,data:doc.output('arraybuffer')});msg('PDF saved.');
+  }catch(e){const c=e&&e.code;msg(c==='declined'?'PDF not saved.':c==='host_unavailable'?'This app cannot save files. Open the page in a browser to save the PDF.':c==='rate_limited'?'Please wait a moment and try again.':'Could not make the PDF.')}
+  finally{btn.disabled=false;btn.textContent=txt}
+}
+$('#pdfOne').addEventListener('click',()=>savePdf(false));
+$('#pdfAll').addEventListener('click',()=>savePdf(true));
+go(location.hash.slice(1));
+}
+</script>
+</body>
+</html>
